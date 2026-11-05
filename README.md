@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-本地后端与数据库持久化已于 2026-07-13 完成：前端不再使用浏览器存储保存正式数据，FastAPI、SQLite、version 1/2 备份迁移、节假日缓存和单文件前端托管已经集成。当前验证基线为后端 78 项测试、前端 10 项测试、TypeScript/Vite 构建及真实浏览器持久化流程全部通过；节假日下载由后端直连，不读取系统代理环境变量。
+本地后端与数据库持久化已于 2026-07-13 完成：前端不再使用浏览器存储保存正式数据，FastAPI、SQLite、version 1/2 备份迁移、节假日缓存和单文件前端托管已经集成。当前验证基线为后端 82 项测试（76 通过，6 项请假功能测试遗留失败）、前端 10 项测试、TypeScript/Vite 构建及真实浏览器持久化流程通过；节假日下载由后端直连，不读取系统代理环境变量。2026/2027 年节假日使用内置官方安排。
 
 ## 技术栈
 
@@ -14,7 +14,7 @@
 - **vite-plugin-singlefile**（单文件产物）
 - **FastAPI** + Python 内置 **sqlite3**（本地 API 与持久化）
 - **Poetry**（项目内 Python 虚拟环境）
-- **holiday-cn**（后端从 jsDelivr / GitHub Raw 获取并缓存，含调休）
+- **holiday-cn**（2026/2027 使用后端内置官方安排；其他年份从 jsDelivr / GitHub Raw 获取并缓存，含调休）
 
 ## 功能
 
@@ -40,9 +40,11 @@
 `DAILY_TARGET = 9`。当月目标 = `9 × 当月工作日数`。
 
 ### 工作日
-- 周一至周五 且 不在 `holiday-cn` 假日列表中 → workday
-- `holiday-cn` 中 `isOffDay: true` → 假日（rest）
-- `holiday-cn` 中 `isOffDay: false` → 调休上班（workday，即使在周末）
+- 周一至周五 且 不在节假日列表中 → workday
+- 节假日列表中 `isOffDay: true` → 假日（rest）
+- 节假日列表中 `isOffDay: false` → 调休上班（workday，即使在周末）
+
+2026、2027 年使用后端内置的国务院办公厅官方安排（`backend/backend/services/builtin_holidays.py`）；其他年份由后端从 `holiday-cn` 获取。
 
 ### 周末补时长（计入工时开关）
 `counts === true` → 计入；`false` → 不计入；缺省时 workday 默认 `true`、rest day 默认 `false`。
@@ -166,6 +168,7 @@ poetry -C backend run uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ## 数据
 
 - SQLite 文件：`backend/data/workhours.db`。`work_entries` 表包含 `leave` 列（请假标记，可空，0/1）。
+- 2026、2027 年节假日数据已内置在后端；其他年份首次查看时从 `holiday-cn` 获取并写入 `holiday_cache`。
 - 打卡、主题和节假日缓存都通过 `/api/*` 读写；浏览器 `localStorage` 不是正式数据源，后端不可用时也不会回退到浏览器存储。
 - 顶栏 `导出` 下载 version 2 文件 `workhours-YYYY-MM-DD-HH-mm-ss.json`，可完整恢复 entries、主题和节假日缓存。
 - 顶栏 `导入` 支持 version 2 完整恢复；旧版 version 1 仅替换 entries，不修改当前主题和节假日缓存。

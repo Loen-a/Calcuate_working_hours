@@ -206,9 +206,11 @@ export default function App() {
     ? '正在加载节假日数据 · 数据存于本地数据库'
     : holidaySource === 'fallback'
       ? `${viewY} 年节假日数据未获取到，已按周末推断 · 数据存于本地数据库`
-      : holidaySource === 'cache'
-        ? '节假日数据: holiday-cn（本地缓存） · 数据存于本地数据库'
-        : '节假日数据: holiday-cn · 数据存于本地数据库'
+      : holidaySource === 'builtin'
+        ? `${viewY} 年节假日数据: 内置数据 · 数据存于本地数据库`
+        : holidaySource === 'cache'
+          ? '节假日数据（本地缓存） · 数据存于本地数据库'
+          : '节假日数据: holiday-cn · 数据存于本地数据库'
 
   // 提醒：当月、已过去的（不含今天）工作日里没打卡的日期
   const missedPast: string[] = useMemo(() => {

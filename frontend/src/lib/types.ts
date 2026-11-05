@@ -7,7 +7,7 @@ export interface WorkEntry {
 export type Entries = Record<string, WorkEntry> // "YYYY-MM-DD" -> entry
 
 export type Theme = 'cool' | 'teal'
-export type HolidaySource = 'cache' | 'remote' | 'fallback'
+export type HolidaySource = 'cache' | 'remote' | 'builtin' | 'fallback'
 
 export interface HolidayInfo {
   name: string

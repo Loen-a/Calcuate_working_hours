@@ -6,6 +6,7 @@ from typing import Literal
 import httpx
 
 from backend.repositories.holidays import get_holiday_cache, set_holiday_cache
+from backend.services.builtin_holidays import BUILTIN_HOLIDAYS
 
 HolidayMap = dict[str, dict[str, str | bool]]
 UPSTREAM_URLS = (
@@ -18,7 +19,7 @@ UPSTREAM_URLS = (
 class HolidayResult:
     year: int
     holidays: HolidayMap
-    source: Literal["cache", "remote", "fallback"]
+    source: Literal["cache", "remote", "builtin", "fallback"]
 
 
 def _normalize(year: int, raw: object) -> HolidayMap:
@@ -52,6 +53,14 @@ def _normalize(year: int, raw: object) -> HolidayMap:
     return result
 
 
+def _utc_now() -> str:
+    return (
+        datetime.now(timezone.utc)
+        .isoformat(timespec="seconds")
+        .replace("+00:00", "Z")
+    )
+
+
 async def get_holidays(
     conn: sqlite3.Connection,
     year: int,
@@ -60,6 +69,12 @@ async def get_holidays(
     cached = get_holiday_cache(conn, year)
     if cached is not None:
         return HolidayResult(year, cached[0], "cache")
+
+    builtin = BUILTIN_HOLIDAYS.get(year)
+    if builtin is not None:
+        with conn:
+            set_holiday_cache(conn, year, builtin, _utc_now())
+        return HolidayResult(year, builtin, "builtin")
 
     owns_client = client is None
     http_client = client or httpx.AsyncClient(timeout=5.0, trust_env=False)
@@ -71,13 +86,8 @@ async def get_holidays(
                 holidays = _normalize(year, response.json())
             except (httpx.HTTPError, ValueError):
                 continue
-            fetched_at = (
-                datetime.now(timezone.utc)
-                .isoformat(timespec="seconds")
-                .replace("+00:00", "Z")
-            )
             with conn:
-                set_holiday_cache(conn, year, holidays, fetched_at)
+                set_holiday_cache(conn, year, holidays, _utc_now())
             return HolidayResult(year, holidays, "remote")
     finally:
         if owns_client:
