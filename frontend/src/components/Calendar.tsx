@@ -7,7 +7,7 @@ interface Props {
   y: number
   m: number
   entries: Entries
-  hMap?: HolidayMap
+  holidayMapForYear: (year: number) => HolidayMap | undefined
   onPick: (d: string) => void
 }
 
@@ -20,7 +20,7 @@ interface Cell {
   other: boolean
 }
 
-export default function Calendar({ y, m, entries, hMap, onPick }: Props) {
+export default function Calendar({ y, m, entries, holidayMapForYear, onPick }: Props) {
   const cells = useMemo<Cell[]>(() => {
     const first = new Date(y, m - 1, 1)
     const lead = (first.getDay() + 6) % 7 // 周一开头
@@ -73,15 +73,15 @@ export default function Calendar({ y, m, entries, hMap, onPick }: Props) {
             {Array.from({ length: 6 }).map((_, r) => (
               <tr key={r}>
                 {cells.slice(r * 7, r * 7 + 7).map((c) => {
-                  const info = dayInfo(c.y, c.m, c.d, c.y === y ? hMap : undefined)
+                  const info = dayInfo(c.y, c.m, c.d, holidayMapForYear(c.y))
                   const key = fmtDate(c.y, c.m, c.d)
                   const e = entries[key]
-                  const net = e ? calcNet(e.in, e.out) : null
+                  const net = e && !e.leave ? calcNet(e.in, e.out) : null
                   const ot = net != null ? net - DAILY_TARGET : 0
                   const isToday = isCurMonth && !c.other && c.d === today.getDate()
                   const isRest = info.type === 'rest'
                   const isCounted = e ? isEntryCounted(e.counts, !isRest) : false
-                  const shownNet = isCounted && isRest ? floorTo30Min(net!) : net!
+                  const shownNet = net != null && isCounted && isRest ? floorTo30Min(net) : net
                   const netColor = isCounted
                     ? ot > 0
                       ? 'text-ochre'
@@ -133,7 +133,12 @@ export default function Calendar({ y, m, entries, hMap, onPick }: Props) {
                           {info.name}
                         </div>
                       )}
-                      {net != null && !c.other && (
+                      {e && !e.leave && !c.other && (Boolean(e.in) !== Boolean(e.out)) && (
+                        <span className="absolute bottom-2.5 left-2.5 right-2.5 font-mono text-[12px] leading-tight text-ink-soft">
+                          {e.in ? '待补下班' : '待补上班'}
+                        </span>
+                      )}
+                      {shownNet != null && !c.other && (
                         <div className="absolute bottom-2.5 left-2.5 right-2.5 font-mono text-[13px] tabular-nums leading-tight flex flex-col items-start gap-0.5">
                           <span className={netColor}>{fmtDuration(shownNet)}</span>
                           {isCounted ? (

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { Entries, HolidayMap } from '../lib/types'
-import { dayInfo } from '../lib/holidays'
-import { DAILY_TARGET, fmtDate, fmtDuration } from '../lib/workHours'
+import { dayInfo, type RecommendationDay } from '../lib/holidays'
+import { DAILY_TARGET, fmtDate, fmtDuration, pad, parseTime } from '../lib/workHours'
 import { useCountUp } from '../lib/useCountUp'
 import { useMonthStats } from '../lib/useMonthStats'
 
@@ -10,6 +10,7 @@ interface Props {
   m: number
   entries: Entries
   hMap?: HolidayMap
+  recommendationDay: RecommendationDay | null
 }
 
 interface CardProps {
@@ -41,74 +42,51 @@ function Card({ label, value, sub, tone = 'ink' }: CardProps) {
   )
 }
 
-export default function Dashboard({ y, m, entries, hMap }: Props) {
+export default function Dashboard({ y, m, entries, hMap, recommendationDay }: Props) {
   const { target, done, entered, balance, wd } = useMonthStats(y, m, entries, hMap)
 
-  // 选目标日：今天（workday 且未打卡）→ 下一个 workday
-  const todayDate = new Date()
-  const ty = todayDate.getFullYear()
-  const tm = todayDate.getMonth() + 1
-  const td = todayDate.getDate()
-  const todayEntry = entries[fmtDate(ty, tm, td)]
-  const todayIsWorkday =
-    !!hMap && dayInfo(ty, tm, td, hMap).type === 'work'
-
-  let targetY = ty
-  let targetM = tm
-  let targetD = td
-  if (!(todayIsWorkday && !todayEntry)) {
-    const d = new Date(todayDate)
-    d.setDate(d.getDate() + 1)
-    for (let i = 0; i < 90; i++) {
-      const yy = d.getFullYear()
-      const mm = d.getMonth() + 1
-      const dd = d.getDate()
-      const hm = yy === y ? hMap : undefined
-      if (dayInfo(yy, mm, dd, hm).type === 'work') {
-        targetY = yy
-        targetM = mm
-        targetD = dd
-        break
-      }
-      d.setDate(d.getDate() + 1)
-    }
-  }
+  const targetDate = recommendationDay?.date
+  const targetY = targetDate?.getFullYear() ?? y
+  const targetM = targetDate ? targetDate.getMonth() + 1 : m
+  const targetD = targetDate?.getDate() ?? 1
+  const targetHMap = recommendationDay?.hMap
+  const targetEntry = recommendationDay?.isToday ? entries[fmtDate(targetY, targetM, targetD)] : undefined
 
   // 目标日那个月的余额和剩余工作日（跨月则余额按 0）
   const targetInViewMonth = targetY === y && targetM === m
   const targetBalance = targetInViewMonth ? balance : 0
 
   const targetRemaining = useMemo(() => {
+    if (!targetHMap) return 0
     const monthDays = new Date(targetY, targetM, 0).getDate()
     let n = 0
     for (let d = targetD; d <= monthDays; d++) {
       const e = entries[fmtDate(targetY, targetM, d)]
       if (e?.leave) continue
-      const hm = targetY === y ? hMap : undefined
-      if (dayInfo(targetY, targetM, d, hm).type === 'work') n++
+      if (dayInfo(targetY, targetM, d, targetHMap).type === 'work') n++
     }
     return n
-  }, [targetY, targetM, targetD, y, hMap])
+  }, [targetY, targetM, targetD, entries, targetHMap])
 
+  const startMin = parseTime(targetEntry?.in) ?? 8 * 60
+  const recommendedStart = `${pad(Math.floor(startMin / 60))}:${pad(startMin % 60)}`
   const recommendedEnd = useMemo(() => {
     if (targetRemaining <= 0) return '--:--'
     const perDay = targetBalance / targetRemaining
     let targetNet = 9 - perDay
     targetNet = Math.min(12, Math.max(6, targetNet))
-    const endMin = Math.round(8 * 60 + 90 + targetNet * 60)
-    const eh = Math.floor(endMin / 60) % 24
+    const endMin = Math.round(startMin + 90 + targetNet * 60)
+    if (endMin >= 24 * 60) return '--:--'
+    const eh = Math.floor(endMin / 60)
     const em = endMin % 60
-    const pad = (n: number) => String(n).padStart(2, '0')
     return `${pad(eh)}:${pad(em)}`
-  }, [targetBalance, targetRemaining])
+  }, [startMin, targetBalance, targetRemaining])
 
   // 目标日标签：今天 / 周X M/D
-  const isTargetToday = targetY === ty && targetM === tm && targetD === td
-  const targetDateObj = new Date(targetY, targetM - 1, targetD)
   const dayNames = ['日', '一', '二', '三', '四', '五', '六']
-  const dayLabel = isTargetToday
+  const dayLabel = recommendationDay?.isToday
     ? '今天'
-    : `周${dayNames[targetDateObj.getDay()]} ${targetM}/${targetD}`
+    : targetDate && `周${dayNames[targetDate.getDay()]} ${targetM}/${targetD}`
 
   const surplus = balance >= 0
   const animated = useCountUp(balance)
@@ -125,7 +103,7 @@ export default function Dashboard({ y, m, entries, hMap }: Props) {
           </span>
         </div>
         <div className="flex items-baseline gap-3 font-display font-medium tabular-nums leading-none text-[36px] sm:text-[44px]">
-          <span className="text-ink">08:00</span>
+          <span className="text-ink">{recommendedStart}</span>
           <span className="text-ink-soft text-[24px] sm:text-[28px]">→</span>
           <span
             className={

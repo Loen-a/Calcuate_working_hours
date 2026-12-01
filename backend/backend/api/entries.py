@@ -12,7 +12,7 @@ router = APIRouter()
 @router.get("/entries")
 def get_entries(
     conn: sqlite3.Connection = Depends(get_db),
-) -> dict[str, dict[str, str | bool]]:
+) -> dict[str, dict[str, str | bool | None]]:
     return list_entries(conn)
 
 
@@ -33,7 +33,7 @@ def put_entry(
             payload.start_time,
             payload.end_time,
             payload.counts,
-            payload.leave,
+            payload.leave if "leave" in payload.model_fields_set else None,
         )
     return {"date": work_date, "entry": entry}
 

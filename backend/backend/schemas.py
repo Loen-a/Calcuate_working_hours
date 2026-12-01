@@ -7,14 +7,16 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 class WorkEntryPayload(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
-    start_time: str = Field(alias="in", serialization_alias="in")
-    end_time: str = Field(alias="out", serialization_alias="out")
+    start_time: str | None = Field(alias="in", serialization_alias="in")
+    end_time: str | None = Field(alias="out", serialization_alias="out")
     counts: bool | None = None
     leave: bool = False
 
     @field_validator("start_time", "end_time")
     @classmethod
-    def validate_time(cls, value: str) -> str:
+    def validate_time(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
         try:
             parsed = datetime.strptime(value, "%H:%M")
         except ValueError as exc:
@@ -27,9 +29,10 @@ class WorkEntryPayload(BaseModel):
     def validate_order(self) -> "WorkEntryPayload":
         if self.leave:
             return self
-        start = datetime.strptime(self.start_time, "%H:%M")
-        end = datetime.strptime(self.end_time, "%H:%M")
-        if end <= start:
+        start, end = self.start_time, self.end_time
+        if start is None and end is None:
+            raise ValueError("at least one time is required")
+        if start is not None and end is not None and end <= start:
             raise ValueError("end time must be later than start time")
         return self
 

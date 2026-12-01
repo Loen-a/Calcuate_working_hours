@@ -54,7 +54,7 @@ def _validate_entries(raw: object) -> dict[str, dict[str, Any]]:
         payload = WorkEntryPayload.model_validate(value)
         validated[work_date] = payload.model_dump(
             by_alias=True,
-            exclude_none=True,
+            exclude_unset=True,
         )
     return validated
 

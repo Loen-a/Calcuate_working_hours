@@ -58,7 +58,7 @@ def test_initialize_database_creates_schema_and_default_theme(tmp_path: Path) ->
         conn.close()
 
     assert tables >= {"work_entries", "preferences", "holiday_cache"}
-    assert version == SCHEMA_VERSION == 1
+    assert version == SCHEMA_VERSION == 2
     assert theme == "cool"
 
 
@@ -134,14 +134,34 @@ def test_initialize_database_rejects_version_1_malformed_table(
         initialize_database(db_path)
 
 
-def test_initialize_database_reports_malformed_preferences_schema(
+def test_failed_upgrade_preserves_the_legacy_work_entries_table(
     tmp_path: Path,
 ) -> None:
     db_path = tmp_path / "workhours.db"
     conn = sqlite3.connect(db_path)
-    conn.execute("CREATE TABLE preferences (id INTEGER PRIMARY KEY)")
-    conn.execute("PRAGMA user_version = 1")
+    conn.executescript(
+        """
+        CREATE TABLE work_entries (
+            work_date TEXT PRIMARY KEY,
+            start_time TEXT NOT NULL,
+            end_time TEXT NOT NULL,
+            counts INTEGER NULL CHECK (counts IN (0, 1) OR counts IS NULL)
+        );
+        INSERT INTO work_entries VALUES ('2026-07-10', '08:00', '18:30', 0);
+        CREATE TABLE preferences (id INTEGER PRIMARY KEY);
+        PRAGMA user_version = 1;
+        """
+    )
     conn.close()
 
     with pytest.raises(RuntimeError, match="preferences.*schema"):
         initialize_database(db_path)
+
+    conn = sqlite3.connect(db_path)
+    try:
+        assert conn.execute("PRAGMA user_version").fetchone() == (1,)
+        assert conn.execute("SELECT * FROM work_entries").fetchall() == [
+            ("2026-07-10", "08:00", "18:30", 0),
+        ]
+    finally:
+        conn.close()

@@ -16,8 +16,8 @@ export function overlap(aS: number, aE: number, bS: number, bE: number): number 
   return Math.max(0, Math.min(aE, bE) - Math.max(aS, bS))
 }
 
-// 净工时(小时)；下班≤上班(含跨天)返回 null
-export function calcNet(inStr: string, outStr: string): number | null {
+// 缺少打卡时间或下班不晚于上班时，净工时为 null
+export function calcNet(inStr: string | null, outStr: string | null): number | null {
   const i = parseTime(inStr)
   const o = parseTime(outStr)
   if (i == null || o == null) return null

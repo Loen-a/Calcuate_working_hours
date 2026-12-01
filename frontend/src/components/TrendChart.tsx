@@ -56,7 +56,10 @@ export default function TrendChart({ y, m, entries, hMap }: Props) {
     const today = new Date()
     const isCurMonth = today.getFullYear() === y && today.getMonth() + 1 === m
     let maxEntryDay = 0
-    for (let d = 1; d <= days; d++) if (entries[fmtDate(y, m, d)]) maxEntryDay = d
+    for (let d = 1; d <= days; d++) {
+      const entry = entries[fmtDate(y, m, d)]
+      if (entry && (entry.leave || (entry.in != null && entry.out != null))) maxEntryDay = d
+    }
     const endDay = Math.max(maxEntryDay, isCurMonth ? today.getDate() : 0)
     if (endDay === 0) return []
     const pts: Point[] = []

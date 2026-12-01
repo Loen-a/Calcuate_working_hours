@@ -1,6 +1,6 @@
 export interface WorkEntry {
-  in: string   // "HH:MM"
-  out: string  // "HH:MM"
+  in: string | null  // "HH:MM" 或尚未填写
+  out: string | null // "HH:MM" 或尚未填写
   counts?: boolean // true=计入工时；rest day 默认 false，workday 默认 true
   leave?: boolean // true=请假（全天），不参与计算、不贡献盈余缺口
 }

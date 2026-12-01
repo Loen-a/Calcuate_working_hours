@@ -3,8 +3,8 @@ from collections.abc import Mapping
 from typing import Any
 
 
-def _row_to_entry(row: sqlite3.Row) -> dict[str, str | bool]:
-    entry: dict[str, str | bool] = {
+def _row_to_entry(row: sqlite3.Row) -> dict[str, str | bool | None]:
+    entry: dict[str, str | bool | None] = {
         "in": row["start_time"],
         "out": row["end_time"],
     }
@@ -15,7 +15,7 @@ def _row_to_entry(row: sqlite3.Row) -> dict[str, str | bool]:
     return entry
 
 
-def list_entries(conn: sqlite3.Connection) -> dict[str, dict[str, str | bool]]:
+def list_entries(conn: sqlite3.Connection) -> dict[str, dict[str, str | bool | None]]:
     rows = conn.execute(
         """
         SELECT work_date, start_time, end_time, counts, leave
@@ -29,11 +29,11 @@ def list_entries(conn: sqlite3.Connection) -> dict[str, dict[str, str | bool]]:
 def upsert_entry(
     conn: sqlite3.Connection,
     work_date: str,
-    start_time: str,
-    end_time: str,
+    start_time: str | None,
+    end_time: str | None,
     counts: bool | None,
-    leave: bool = False,
-) -> dict[str, str | bool]:
+    leave: bool | None = None,
+) -> dict[str, str | bool | None]:
     conn.execute(
         """
         INSERT INTO work_entries (work_date, start_time, end_time, counts, leave)
@@ -75,8 +75,8 @@ def replace_entries(
         upsert_entry(
             conn,
             work_date,
-            str(entry["in"]),
-            str(entry["out"]),
+            entry["in"],
+            entry["out"],
             entry.get("counts"),
-            bool(entry.get("leave", False)),
+            entry.get("leave"),
         )

@@ -37,20 +37,13 @@ export default function EntryModal({
     return () => window.removeEventListener('keydown', onEsc)
   }, [busyAction, externalBusy, onClose])
 
-  const net = calcNet(i, o)
-  const bothFilled = !!(i && o)
-  const oneFilled = !!i !== !!o
-  const valid = leave || (bothFilled && net != null)
-  const err =
-    leave
-      ? ''
-      : bothFilled && net == null
-        ? '下班时间需晚于上班时间（跨天打卡不支持）'
-        : oneFilled
-          ? '请同时填写上、下班时间，或都留空'
-          : ''
+  const net = leave ? null : calcNet(i, o)
+  const err = !leave && i && o && net == null
+    ? '下班时间需晚于上班时间（跨天打卡不支持）'
+    : ''
+  const valid = leave || (Boolean(i || o) && !err)
   const ot = net != null ? net - DAILY_TARGET : 0
-  const displayNet = isRestDay ? floorTo30Min(net!) : net!
+  const displayNet = net != null && isRestDay ? floorTo30Min(net) : net
 
   const runAction = async (kind: 'save' | 'delete', action: () => Promise<void>) => {
     setBusyAction(kind)
@@ -68,7 +61,9 @@ export default function EntryModal({
     if (!valid || busyAction !== null || externalBusy) return
     void runAction(
       'save',
-      () => onSave(leave ? { in: i || '00:00', out: o || '00:00', leave: true } : { in: i, out: o, counts }),
+      () => onSave(leave
+        ? { in: i || null, out: o || null, leave: true }
+        : { in: i || null, out: o || null, counts }),
     )
   }
 
@@ -176,7 +171,7 @@ export default function EntryModal({
         )}
 
         <div className="mt-6 pt-5 border-t border-rule min-h-[56px]">
-          {net != null ? (
+          {displayNet != null ? (
             <div className="flex items-baseline gap-3 font-mono tabular-nums flex-wrap">
               <span className="text-[13px] uppercase tracking-[0.16em] text-ink-soft">Net</span>
               <span className="font-display text-[32px] text-ink leading-none">

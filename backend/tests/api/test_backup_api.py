@@ -43,3 +43,39 @@ def test_invalid_backup_upload_returns_400(client: TestClient) -> None:
     )
 
     assert response.status_code == 400
+
+
+def test_complete_backup_preserves_single_times_and_leave(client: TestClient) -> None:
+    entries = {
+        "2026-07-13": {"in": "08:30", "out": None},
+        "2026-07-14": {"in": None, "out": "19:00", "counts": False, "leave": False},
+        "2026-07-15": {"in": "00:00", "out": "00:00", "leave": True},
+        "2026-07-16": {"in": None, "out": "19:00", "leave": True},
+    }
+    for day, entry in entries.items():
+        assert client.put(f"/api/entries/{day}", json=entry).status_code == 200
+
+    backup = client.get("/api/backup")
+    assert backup.status_code == 200
+    assert backup.json()["entries"] == entries
+
+    invalid = {
+        **backup.json(),
+        "entries": {"2026-07-13": {"in": None, "out": None}},
+    }
+    response = client.post(
+        "/api/backup",
+        files={"file": ("invalid.json", json.dumps(invalid), "application/json")},
+    )
+    assert response.status_code == 400
+    assert client.get("/api/entries").json() == entries
+
+    for day in entries:
+        assert client.delete(f"/api/entries/{day}").status_code == 204
+    restored = client.post(
+        "/api/backup",
+        files={"file": ("workhours.json", backup.content, "application/json")},
+    )
+    assert restored.status_code == 200
+    assert restored.json() == {"version": 2, "entries": 4, "holidayYears": 0}
+    assert client.get("/api/entries").json() == entries

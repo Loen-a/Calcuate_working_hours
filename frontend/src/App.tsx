@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Entries, HolidayMap, HolidaySource, Theme, WorkEntry } from './lib/types'
-import { dayInfo } from './lib/holidays'
+import type { Entries, Theme, WorkEntry } from './lib/types'
+import { dayInfo, findRecommendationDay } from './lib/holidays'
 import { calcNet, fmtDate } from './lib/workHours'
 import {
   deleteEntry,
@@ -11,6 +11,7 @@ import {
   importBackup,
   putEntry,
   putPreferences,
+  type HolidayApiResponse,
 } from './lib/api'
 import { useAppliedTheme } from './lib/useTheme'
 import Header from './components/Header'
@@ -19,22 +20,55 @@ import TrendChart from './components/TrendChart'
 import Calendar from './components/Calendar'
 import EntryModal from './components/EntryModal'
 
+function loadHolidayYear(year: number, requests: Map<number, Promise<HolidayApiResponse>>) {
+  const pending = requests.get(year)
+  if (pending) return pending
+  const request = getHolidays(year)
+    .then((result) => {
+      if (result.source === 'fallback') requests.delete(year)
+      return result
+    })
+    .catch((error) => {
+      requests.delete(year)
+      throw error
+    })
+  requests.set(year, request)
+  return request
+}
+
 export default function App() {
   const now = new Date()
-  const [viewY, setViewY] = useState(now.getFullYear())
+  const todayY = now.getFullYear()
+  const [viewY, setViewY] = useState(todayY)
   const [viewM, setViewM] = useState(now.getMonth() + 1)
-  const viewYRef = useRef(now.getFullYear())
+  const viewYRef = useRef(todayY)
   const holidayRequestGeneration = useRef(0)
+  const holidayRequests = useRef(new Map<number, Promise<HolidayApiResponse>>())
   const mutationRef = useRef<'entry' | 'theme' | 'import' | null>(null)
   const [entries, setEntries] = useState<Entries>({})
-  const [hMap, setHMap] = useState<HolidayMap | undefined>(undefined)
-  const [holidaySource, setHolidaySource] = useState<HolidaySource | null>(null)
+  const [holidaysByYear, setHolidaysByYear] = useState<Partial<Record<number, HolidayApiResponse>>>({})
   const [theme, setTheme] = useState<Theme | null>(null)
   const [mutationKind, setMutationKind] = useState<'entry' | 'theme' | 'import' | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [recoveryError, setRecoveryError] = useState('')
   const [modalDate, setModalDate] = useState<string | null>(null)
+
+  const holidayMapForYear = (year: number) => holidaysByYear[year]?.holidays
+  const hMap = holidayMapForYear(viewY)
+  const holidaySource = holidaysByYear[viewY]?.source ?? null
+  let adjacentCalendarYear: number | null = null
+  if (viewM === 12) adjacentCalendarYear = viewY + 1
+  if (viewM === 1 && new Date(viewY, 0, 1).getDay() !== 1) adjacentCalendarYear = viewY - 1
+  const unloadedCalendarYear = adjacentCalendarYear !== null && !holidayMapForYear(adjacentCalendarYear)
+    ? adjacentCalendarYear
+    : null
+
+  const recommendation = findRecommendationDay(now, entries, holidayMapForYear)
+  const missingRecommendationYear = recommendation && 'missingYear' in recommendation && recommendation.missingYear !== todayY
+    ? recommendation.missingYear
+    : null
+  const importBusy = mutationKind === 'import'
 
   useAppliedTheme(theme)
 
@@ -73,32 +107,27 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    if (importBusy) return
     let alive = true
-    const generation = ++holidayRequestGeneration.current
-    setHMap(undefined)
-    setHolidaySource(null)
-    getHolidays(viewY)
-      .then((result) => {
-        if (
-          !alive ||
-          generation !== holidayRequestGeneration.current ||
-          viewYRef.current !== viewY
-        ) return
-        setHMap(result.holidays)
-        setHolidaySource(result.source)
-      })
-      .catch((error) => {
-        if (
-          !alive ||
-          generation !== holidayRequestGeneration.current ||
-          viewYRef.current !== viewY
-        ) return
-        setLoadError(error instanceof Error ? error.message : String(error))
-      })
+    const generation = holidayRequestGeneration.current
+    const years = new Set([todayY, viewY])
+    if (missingRecommendationYear !== null) years.add(missingRecommendationYear)
+    if (unloadedCalendarYear !== null) years.add(unloadedCalendarYear)
+    for (const year of years) {
+      loadHolidayYear(year, holidayRequests.current)
+        .then((result) => {
+          if (!alive || generation !== holidayRequestGeneration.current) return
+          setHolidaysByYear((prev) => prev[year] === result ? prev : { ...prev, [year]: result })
+        })
+        .catch((error) => {
+          if (!alive || generation !== holidayRequestGeneration.current || viewYRef.current !== year) return
+          setLoadError(error instanceof Error ? error.message : String(error))
+        })
+    }
     return () => {
       alive = false
     }
-  }, [viewY])
+  }, [todayY, viewY, missingRecommendationYear, unloadedCalendarYear, importBusy])
 
   const navMonth = (delta: number) => {
     if (mutationRef.current === 'import') return
@@ -112,6 +141,7 @@ export default function App() {
       ny++
     }
     viewYRef.current = ny
+    setModalDate(null)
     setViewY(ny)
     setViewM(nm)
   }
@@ -119,6 +149,7 @@ export default function App() {
     if (mutationRef.current === 'import') return
     const t = new Date()
     viewYRef.current = t.getFullYear()
+    setModalDate(null)
     setViewY(t.getFullYear())
     setViewM(t.getMonth() + 1)
   }
@@ -128,6 +159,7 @@ export default function App() {
     const [py, pm] = date.split('-').map(Number)
     if (py !== viewY || pm !== viewM) {
       viewYRef.current = py
+      setModalDate(null)
       setViewY(py)
       setViewM(pm)
       return
@@ -177,10 +209,13 @@ export default function App() {
         try {
           const reloadYear = viewYRef.current
           const holidayGeneration = ++holidayRequestGeneration.current
-          const [loadedEntries, preferences, holidays] = await Promise.all([
+          const requests = new Map<number, Promise<HolidayApiResponse>>()
+          holidayRequests.current = requests
+          const years = [...new Set([new Date().getFullYear(), reloadYear])]
+          const [loadedEntries, preferences, loadedHolidays] = await Promise.all([
             getEntries(),
             getPreferences(),
-            getHolidays(reloadYear),
+            Promise.all(years.map(async (year) => [year, await loadHolidayYear(year, requests)] as const)),
           ])
           if (
             holidayGeneration !== holidayRequestGeneration.current ||
@@ -188,8 +223,7 @@ export default function App() {
           ) throw new Error('查看年份已变化，无法提交重新读取的数据')
           setEntries(loadedEntries)
           setTheme(preferences.theme)
-          setHMap(holidays.holidays)
-          setHolidaySource(holidays.source)
+          setHolidaysByYear(Object.fromEntries(loadedHolidays))
         } catch (error) {
           setRecoveryError(error instanceof Error ? error.message : String(error))
           return null
@@ -253,7 +287,7 @@ export default function App() {
         m={viewM}
         theme={theme}
         themeBusy={mutationKind !== null}
-        importBusy={mutationKind === 'import'}
+        importBusy={importBusy}
         onPrev={() => navMonth(-1)}
         onNext={() => navMonth(1)}
         onToday={goToday}
@@ -262,11 +296,17 @@ export default function App() {
         onImport={handleImport}
       />
       <main className="max-w-5xl mx-auto px-8 py-12 sm:py-16">
-        <Dashboard y={viewY} m={viewM} entries={entries} hMap={hMap} />
+        <Dashboard
+          y={viewY}
+          m={viewM}
+          entries={entries}
+          hMap={hMap}
+          recommendationDay={recommendation && 'date' in recommendation ? recommendation : null}
+        />
         <div className="my-10 h-px bg-rule" />
         <TrendChart y={viewY} m={viewM} entries={entries} hMap={hMap} />
         <div className="mt-10 mb-4 h-px bg-rule" />
-        <Calendar y={viewY} m={viewM} entries={entries} hMap={hMap} onPick={handlePick} />
+        <Calendar y={viewY} m={viewM} entries={entries} holidayMapForYear={holidayMapForYear} onPick={handlePick} />
         {missedPast.length > 0 && (
           <div className="mt-5 flex items-start gap-3 bg-ochre/10 border border-ochre/30 rounded-sm px-4 py-3">
             <span className="text-ochre font-mono uppercase tracking-[0.14em] text-[11px] font-medium shrink-0 mt-0.5">
@@ -284,11 +324,11 @@ export default function App() {
         )}
         <p className="text-center text-[13px] tracking-wide text-ink-soft mt-6 font-mono">{note}</p>
       </main>
-      {modalDate && (
+      {modalDate && hMap && (
         <EntryModal
           date={modalDate}
           entry={entries[modalDate]}
-          isRestDay={!!hMap && dayInfo(viewY, viewM, parseInt(modalDate.split('-')[2], 10), hMap).type === 'rest'}
+          isRestDay={dayInfo(viewY, viewM, parseInt(modalDate.split('-')[2], 10), hMap).type === 'rest'}
           externalBusy={mutationKind !== null}
           onClose={() => setModalDate(null)}
           onSave={async (e) => {
