@@ -11,7 +11,7 @@
 - `start-workhours.cmd`：仓库根目录的双击入口。
 - `scripts/start-workhours.ps1`：依赖检查、构建、进程启动、健康检查和清理逻辑。
 
-同时更新根 `README.md` 的安装与启动说明。`scripts/` 只保存跨前后端的运行编排，不放前端或后端业务代码；前端源码仍只在 `frontend/`，后端源码和 Python 环境仍只在 `backend/`，详细文档仍按 `doc/frontend/` 与 `doc/backend/` 分开。
+同时更新根 `README.md` 的安装与启动说明。`scripts/` 只保存跨前后端的运行编排，不放前端或后端业务代码；前端源码仍只在 `frontend/`，后端源码和 Python 环境仍只在 `backend/`，详细文档仍按 `docs/frontend/` 与 `docs/backend/` 分开。
 
 本次不新增系统服务、托盘程序、前端心跳、后端 shutdown API 或全局依赖，也不改变节假日请求的无代理行为。
 

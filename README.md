@@ -101,7 +101,8 @@ backend/
 ├── data/                    # workhours.db 与手动下载的 JSON 备份
 ├── pyproject.toml
 └── poetry.lock
-doc/
+docs/
+├── agents/                  # Agent 协作规则、任务分诊和领域文档指引
 ├── frontend/                # 前端业务规则、项目日志和踩坑记录
 └── backend/                 # 后端存储规则、设计规格、实施计划、项目日志和踩坑记录
 ```
@@ -177,4 +178,4 @@ poetry -C backend run uvicorn backend.main:app --host 127.0.0.1 --port 8000
 - 顶栏 `导入` 支持 version 2 完整恢复；旧版 version 1 仅替换 entries，不修改当前主题和节假日缓存。
 - 网页不能静默指定下载目录；若希望手动备份默认落到 `backend/data/`，需在浏览器设置中修改下载位置。
 
-详细的 API、事务和备份规则见 `doc/backend/业务规则/数据存储与备份.md`。
+详细的 API、事务和备份规则见 `docs/backend/业务规则/数据存储与备份.md`。

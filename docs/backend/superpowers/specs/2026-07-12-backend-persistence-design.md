@@ -83,15 +83,15 @@ backend/
   poetry.toml
   .venv/
 
-doc/
+docs/
   frontend/
   backend/
 ```
 
 - 前端源码、npm 依赖和前端测试只放在 `frontend/`。
 - FastAPI 源码、Poetry 依赖、后端测试、SQLite 和 JSON 备份只放在 `backend/`。
-- 前端业务规则、项目日志和踩坑记录放入 `doc/frontend/`。
-- 后端的存储规则、设计规格、实施计划、项目日志和踩坑记录放入 `doc/backend/`。
+- 前端业务规则、项目日志和踩坑记录放入 `docs/frontend/`。
+- 后端的存储规则、设计规格、实施计划、项目日志和踩坑记录放入 `docs/backend/`。
 - 根目录只保留 `AGENTS.md`、`CLAUDE.md`、`README.md` 等共享入口文件。
 - 整理目录是后端实现的第一个任务，完成并验证前端仍能构建后，才能创建后端代码。
 
@@ -404,7 +404,7 @@ GET /api/holidays/{当前年份}
 
 以下条件全部满足才算第一版完成：
 
-1. `frontend/`、`backend/`、`doc/frontend/` 和 `doc/backend/` 边界清楚，不存在前后端源码、依赖或测试混放。
+1. `frontend/`、`backend/`、`docs/frontend/` 和 `docs/backend/` 边界清楚，不存在前后端源码、依赖或测试混放。
 2. 构建前端并启动 FastAPI 后，可以通过 `http://127.0.0.1:8000` 打开应用。
 3. 空数据库首次启动时自动建表，并使用默认主题 `cool`。
 4. 新增、编辑和删除工时记录后刷新页面，结果与数据库一致。

@@ -1,5 +1,7 @@
 # Local Backend Persistence Implementation Plan
 
+> 历史说明。任务 1 保留当时的目录结构和迁移命令。当前项目文档统一位于 `docs/`。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace browser persistence with a local FastAPI service backed by SQLite while preserving the existing work-hour calculations and user workflow.
@@ -54,7 +56,7 @@
 - Modify `frontend/src/App.tsx`, `frontend/src/components/Header.tsx`, and `frontend/src/components/EntryModal.tsx` for asynchronous server-confirmed operations.
 - Modify `frontend/src/lib/holidays.ts` and `frontend/src/lib/useTheme.ts` to remove browser persistence and direct CDN access.
 - Delete `frontend/src/lib/storage.ts` and `frontend/src/lib/backup.ts`.
-- Modify `README.md` and `doc/backend/业务规则/数据存储与备份.md`, and add a project log.
+- Modify `README.md` and `docs/backend/业务规则/数据存储与备份.md`, and add a project log.
 
 ---
 
@@ -2289,8 +2291,8 @@ Otherwise record the passing frontend test/build output and changed/deleted file
 - Modify: `backend/backend/main.py`
 - Create: `backend/tests/api/test_frontend.py`
 - Modify: `README.md`
-- Modify: `doc/backend/业务规则/数据存储与备份.md`
-- Create: `doc/backend/项目日志/2026-07-12-本地后端与数据库.md`
+- Modify: `docs/backend/业务规则/数据存储与备份.md`
+- Create: `docs/backend/项目日志/2026-07-12-本地后端与数据库.md`
 
 **Interfaces:**
 - Consumes: complete backend API and built `frontend/dist/index.html`.
@@ -2402,9 +2404,9 @@ Update `README.md` to state:
 - Legacy version 1 JSON imports only entries; version 2 backs up entries, theme, and holiday cache.
 - Never use global `pip install` for this project.
 
-Replace the browser-storage statements in `doc/backend/业务规则/数据存储与备份.md` with the approved SQLite, API, backup-version, transaction, and Poetry rules. Preserve the browser download-location limitation only where it still applies to manual backup downloads.
+Replace the browser-storage statements in `docs/backend/业务规则/数据存储与备份.md` with the approved SQLite, API, backup-version, transaction, and Poetry rules. Preserve the browser download-location limitation only where it still applies to manual backup downloads.
 
-Create `doc/backend/项目日志/2026-07-12-本地后端与数据库.md` using the existing project-log conventions. Record the selected architecture, files changed, legacy migration behavior, test commands, and observed pass counts. Do not claim a browser check until it has actually run.
+Create `docs/backend/项目日志/2026-07-12-本地后端与数据库.md` using the existing project-log conventions. Record the selected architecture, files changed, legacy migration behavior, test commands, and observed pass counts. Do not claim a browser check until it has actually run.
 
 - [ ] **Step 6: Perform the real local acceptance test**
 
@@ -2460,7 +2462,7 @@ Expected:
 If Git exists:
 
 ```powershell
-git add backend frontend .gitignore README.md AGENTS.md doc
+git add backend frontend .gitignore README.md AGENTS.md docs
 git commit -m "feat: add local database-backed application"
 ```
 
