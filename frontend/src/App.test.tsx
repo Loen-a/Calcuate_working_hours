@@ -187,6 +187,31 @@ describe('分开打卡', () => {
     vi.mocked(api.putEntry).mockImplementation(async (_date, entry) => entry)
   })
 
+  it.each([
+    { previousEnd: '18:38', expectedEnd: '18:52' },
+    { previousEnd: '18:22', expectedEnd: '19:08' },
+  ])('只保存今天的上班时间时用当月余额推荐 $expectedEnd', async ({ previousEnd, expectedEnd }) => {
+    vi.setSystemTime(new Date(2026, 11, 2, 8, 30))
+    vi.mocked(api.getEntries).mockResolvedValue({
+      '2026-12-01': { in: '08:00', out: previousEnd },
+      '2026-12-02': { in: '08:30', out: null },
+      '2026-11-30': { in: '08:00', out: '17:30' },
+    })
+
+    render(<App />)
+    await screen.findByText(/节假日数据（本地缓存）/)
+
+    const recommendation = within(screen.getByText('推荐上下班').parentElement!.parentElement!)
+    expect(recommendation.getByText('今天')).toBeInTheDocument()
+    expect(recommendation.getByText('08:30')).toBeInTheDocument()
+    expect(recommendation.getByText(expectedEnd)).toBeInTheDocument()
+    expect(screen.getByText('已录入 1 天')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '上一月' }))
+    expect(screen.getByText('2026 · 11')).toBeInTheDocument()
+    expect(recommendation.getByText(expectedEnd)).toBeInTheDocument()
+  })
+
   it('保存当天上班时间后更新推荐，重新加载后补齐下班', async () => {
     vi.mocked(api.putEntry).mockImplementation(async (date, entry) => {
       vi.mocked(api.getEntries).mockResolvedValue({ [date]: entry })

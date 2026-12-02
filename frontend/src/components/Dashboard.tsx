@@ -10,6 +10,7 @@ interface Props {
   m: number
   entries: Entries
   hMap?: HolidayMap
+  today: Date
   recommendationDay: RecommendationDay | null
 }
 
@@ -42,7 +43,7 @@ function Card({ label, value, sub, tone = 'ink' }: CardProps) {
   )
 }
 
-export default function Dashboard({ y, m, entries, hMap, recommendationDay }: Props) {
+export default function Dashboard({ y, m, entries, hMap, today, recommendationDay }: Props) {
   const { target, done, entered, balance, wd } = useMonthStats(y, m, entries, hMap)
 
   const targetDate = recommendationDay?.date
@@ -52,9 +53,9 @@ export default function Dashboard({ y, m, entries, hMap, recommendationDay }: Pr
   const targetHMap = recommendationDay?.hMap
   const targetEntry = recommendationDay?.isToday ? entries[fmtDate(targetY, targetM, targetD)] : undefined
 
-  // 目标日那个月的余额和剩余工作日（跨月则余额按 0）
-  const targetInViewMonth = targetY === y && targetM === m
-  const targetBalance = targetInViewMonth ? balance : 0
+  const { balance: targetMonthBalance } = useMonthStats(targetY, targetM, entries, targetHMap)
+  const targetInCurrentMonth = targetY === today.getFullYear() && targetM === today.getMonth() + 1
+  const targetBalance = targetInCurrentMonth ? targetMonthBalance : 0
 
   const targetRemaining = useMemo(() => {
     if (!targetHMap) return 0
@@ -68,19 +69,21 @@ export default function Dashboard({ y, m, entries, hMap, recommendationDay }: Pr
     return n
   }, [targetY, targetM, targetD, entries, targetHMap])
 
-  const startMin = parseTime(targetEntry?.in) ?? 8 * 60
+  const savedStartMin = parseTime(targetEntry?.in)
+  const startMin = savedStartMin ?? 8 * 60
+  const adjustment = savedStartMin !== null
+    ? targetBalance
+    : targetBalance / Math.max(1, targetRemaining)
   const recommendedStart = `${pad(Math.floor(startMin / 60))}:${pad(startMin % 60)}`
   const recommendedEnd = useMemo(() => {
     if (targetRemaining <= 0) return '--:--'
-    const perDay = targetBalance / targetRemaining
-    let targetNet = 9 - perDay
-    targetNet = Math.min(12, Math.max(6, targetNet))
+    const targetNet = Math.min(12, Math.max(6, DAILY_TARGET - adjustment))
     const endMin = Math.round(startMin + 90 + targetNet * 60)
     if (endMin >= 24 * 60) return '--:--'
     const eh = Math.floor(endMin / 60)
     const em = endMin % 60
     return `${pad(eh)}:${pad(em)}`
-  }, [startMin, targetBalance, targetRemaining])
+  }, [startMin, adjustment, targetRemaining])
 
   // 目标日标签：今天 / 周X M/D
   const dayNames = ['日', '一', '二', '三', '四', '五', '六']
@@ -115,8 +118,8 @@ export default function Dashboard({ y, m, entries, hMap, recommendationDay }: Pr
         </div>
         {recommendedEnd !== '--:--' && targetRemaining > 0 && (
           <div className="text-[12px] text-ink-soft mt-3 font-mono tabular-nums">
-            9h 标准 · 分摊 {targetBalance >= 0 ? '+' : '−'}
-            {fmtDuration(Math.abs(targetBalance / targetRemaining))} · 还剩{' '}
+            9h 标准 · {savedStartMin === null ? '分摊' : '当月余额'} {adjustment >= 0 ? '+' : '−'}
+            {fmtDuration(Math.abs(adjustment))} · 还剩{' '}
             {targetRemaining} 个工作日
           </div>
         )}

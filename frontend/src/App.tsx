@@ -301,6 +301,7 @@ export default function App() {
           m={viewM}
           entries={entries}
           hMap={hMap}
+          today={now}
           recommendationDay={recommendation && 'date' in recommendation ? recommendation : null}
         />
         <div className="my-10 h-px bg-rule" />
